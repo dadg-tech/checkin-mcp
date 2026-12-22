@@ -16,7 +16,12 @@ CGO_ENABLED=0 go build -o ./bin/checkin-mcp ./cmd/checkin-mcp
 
 ## Connect a client
 
-Point `DATA_DIR` at the directory containing `checkin.sqlite`. The process needs the same file access as a SQLite reader, including access to any WAL and SHM files. Keep the database on its backend host if the garage runs remotely. An MCP client can launch `checkin-mcp` on that host over SSH using a trusted host key and a restricted account or forced command.
+Choose one backend:
+
+- **SQLite** — set `DATA_DIR` to the directory containing `checkin.sqlite`. The process needs the same file access as a SQLite reader, including access to any WAL and SHM files. Keep the database on its backend host if the garage runs remotely. An MCP client can launch `checkin-mcp` on that host over SSH using a trusted host key and a restricted account or forced command.
+- **PostgreSQL 17** — set `DATABASE_URL` to a `postgres://` or `postgresql://` connection string. The MCP server enables `default_transaction_read_only=on` for its connections and only reads tables from the connection's `current_schema()`. Use a dedicated read-only database role as well.
+
+When `DATABASE_URL` is set it takes precedence; otherwise `DATA_DIR` selects SQLite mode.
 
 For clients that accept an `mcpServers` configuration, use absolute paths:
 
@@ -27,6 +32,21 @@ For clients that accept an `mcpServers` configuration, use absolute paths:
       "command": "/absolute/path/to/checkin-mcp",
       "env": {
         "DATA_DIR": "/absolute/path/to/garage-data"
+      }
+    }
+  }
+}
+```
+
+PostgreSQL example:
+
+```json
+{
+  "mcpServers": {
+    "checkin": {
+      "command": "/absolute/path/to/checkin-mcp",
+      "env": {
+        "DATABASE_URL": "postgres://checkin_ro:password@db.example.com:5432/checkin?sslmode=require"
       }
     }
   }
