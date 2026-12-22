@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/dadg-tech/checkin-mcp/internal/garagemcp"
@@ -25,16 +26,27 @@ func main() {
 
 func run(ctx context.Context) error {
 	if len(os.Args) != 1 {
-		return errors.New("usage: DATA_DIR=/path/to/garage-data checkin-mcp")
+		return errors.New("usage: DATA_DIR=/path/to/garage-data checkin-mcp (SQLite) or DATABASE_URL=postgres://... checkin-mcp (PostgreSQL)")
 	}
-	dataDir := os.Getenv("DATA_DIR")
-	if dataDir == "" {
-		return errors.New("set DATA_DIR to the directory containing checkin.sqlite")
-	}
-
-	db, err := store.OpenReadOnly(ctx, filepath.Join(dataDir, "checkin.sqlite"))
-	if err != nil {
-		return fmt.Errorf("open garage database: %w", err)
+	var db *store.Store
+	var err error
+	if databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL")); databaseURL != "" {
+		if !strings.HasPrefix(databaseURL, "postgres://") && !strings.HasPrefix(databaseURL, "postgresql://") {
+			return errors.New("DATABASE_URL must use the postgres:// or postgresql:// scheme")
+		}
+		db, err = store.OpenReadOnlyPostgres(ctx, databaseURL)
+		if err != nil {
+			return fmt.Errorf("open garage database: %w", err)
+		}
+	} else {
+		dataDir := os.Getenv("DATA_DIR")
+		if dataDir == "" {
+			return errors.New("set DATABASE_URL for PostgreSQL or DATA_DIR for the directory containing checkin.sqlite")
+		}
+		db, err = store.OpenReadOnly(ctx, filepath.Join(dataDir, "checkin.sqlite"))
+		if err != nil {
+			return fmt.Errorf("open garage database: %w", err)
+		}
 	}
 	defer db.DB.Close()
 	return garagemcp.RunStdio(ctx, db)
