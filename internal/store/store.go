@@ -18,11 +18,28 @@ import (
 var ErrNotFound = errors.New("record not found")
 
 type Store struct {
-	DB *sql.DB
+	DB    *sql.DB
+	CarID int64
 }
 
-// OpenReadOnly opens an initialized SQLite garage database for read-only queries.
+func (s *Store) carID() int64 {
+	if s.CarID <= 0 {
+		return 1
+	}
+	return s.CarID
+}
+
+// OpenReadOnly opens an initialized SQLite garage database for car 1.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
+	return OpenReadOnlyForCar(ctx, path, 1)
+}
+
+// OpenReadOnlyForCar opens an initialized SQLite garage database for read-only
+// queries scoped to a single car.
+func OpenReadOnlyForCar(ctx context.Context, path string, carID int64) (*Store, error) {
+	if carID <= 0 {
+		return nil, fmt.Errorf("car id must be positive, got %d", carID)
+	}
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
@@ -30,27 +47,44 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	var ready bool
-	err = db.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM cars WHERE id = 1) AND (
-			SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'
-			AND name IN ('expenses', 'maintenance_items', 'car_issues', 'service_logs', 'attachments')
-		) = 5`).Scan(&ready)
-	if err != nil || !ready {
+	var tables int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table'
+		AND name IN ('expenses', 'maintenance_items', 'car_issues', 'service_logs', 'attachments')`).Scan(&tables); err != nil {
 		db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("inspect garage database: %w", err)
-		}
+		return nil, fmt.Errorf("inspect garage database: %w", err)
+	}
+	if tables != 5 {
+		db.Close()
 		return nil, errors.New("garage database is not initialized; run checkin serve first")
 	}
-	return &Store{DB: db}, nil
+	var exists bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cars WHERE id = ?)`, carID).Scan(&exists); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("inspect garage database: %w", err)
+	}
+	if !exists {
+		db.Close()
+		return nil, fmt.Errorf("car %d not found in garage database", carID)
+	}
+	return &Store{DB: db, CarID: carID}, nil
 }
 
 // OpenReadOnlyPostgres opens an initialized PostgreSQL garage database for
-// read-only queries. The DSN must use the postgres:// or postgresql:// scheme.
-// It enforces default_transaction_read_only=on via pgx runtime parameters and
-// verifies the setting on every newly established connection.
+// read-only queries scoped to car 1. The DSN must use the postgres:// or
+// postgresql:// scheme. It enforces default_transaction_read_only=on via pgx
+// runtime parameters and verifies the setting on every newly established
+// connection.
 func OpenReadOnlyPostgres(ctx context.Context, dsn string) (*Store, error) {
+	return OpenReadOnlyPostgresForCar(ctx, dsn, 1)
+}
+
+// OpenReadOnlyPostgresForCar opens an initialized PostgreSQL garage database
+// for read-only queries scoped to a single car.
+func OpenReadOnlyPostgresForCar(ctx context.Context, dsn string, carID int64) (*Store, error) {
+	if carID <= 0 {
+		return nil, fmt.Errorf("car id must be positive, got %d", carID)
+	}
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
@@ -84,21 +118,28 @@ func OpenReadOnlyPostgres(ctx context.Context, dsn string) (*Store, error) {
 		drv:       pgRebindDriver{base: stdlib.GetDefaultDriver()},
 	})
 	db.SetMaxOpenConns(1)
-	var ready bool
-	err = db.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM cars WHERE id = 1) AND (
-			SELECT COUNT(*) FROM information_schema.tables
-			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-			AND table_name IN ('cars', 'expenses', 'maintenance_items', 'car_issues', 'service_logs', 'attachments')
-		) = 6`).Scan(&ready)
-	if err != nil || !ready {
+	var tables int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM information_schema.tables
+		WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
+		AND table_name IN ('cars', 'expenses', 'maintenance_items', 'car_issues', 'service_logs', 'attachments')`).Scan(&tables); err != nil {
 		db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("inspect garage database: %w", err)
-		}
+		return nil, fmt.Errorf("inspect garage database: %w", err)
+	}
+	if tables != 6 {
+		db.Close()
 		return nil, errors.New("garage database is not initialized; run checkin serve first")
 	}
-	return &Store{DB: db}, nil
+	var exists bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM cars WHERE id = ?)`, carID).Scan(&exists); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("inspect garage database: %w", err)
+	}
+	if !exists {
+		db.Close()
+		return nil, fmt.Errorf("car %d not found in garage database", carID)
+	}
+	return &Store{DB: db, CarID: carID}, nil
 }
 
 func stripReadOnlyOption(options string) string {

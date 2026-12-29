@@ -56,6 +56,7 @@ var sqliteFixtureSchema = []string{
 	)`,
 	`CREATE TABLE car_issues (
 		id INTEGER PRIMARY KEY,
+		car_id INTEGER NOT NULL,
 		title TEXT NOT NULL,
 		description TEXT NOT NULL,
 		severity TEXT NOT NULL,
@@ -70,6 +71,7 @@ var sqliteFixtureSchema = []string{
 	)`,
 	`CREATE TABLE service_logs (
 		id INTEGER PRIMARY KEY,
+		car_id INTEGER NOT NULL,
 		kind TEXT NOT NULL,
 		title TEXT NOT NULL,
 		done_date TEXT NOT NULL,
@@ -84,8 +86,10 @@ var sqliteFixtureSchema = []string{
 	)`,
 	`CREATE TABLE attachments (
 		id INTEGER PRIMARY KEY,
+		car_id INTEGER NOT NULL,
 		expense_id INTEGER,
-		service_log_id INTEGER
+		service_log_id INTEGER,
+		deleted_at TEXT
 	)`,
 }
 
@@ -129,6 +133,7 @@ var postgresFixtureSchema = []string{
 	)`,
 	`CREATE TABLE car_issues (
 		id BIGINT PRIMARY KEY,
+		car_id BIGINT NOT NULL,
 		title TEXT NOT NULL,
 		description TEXT NOT NULL,
 		severity TEXT NOT NULL,
@@ -143,6 +148,7 @@ var postgresFixtureSchema = []string{
 	)`,
 	`CREATE TABLE service_logs (
 		id BIGINT PRIMARY KEY,
+		car_id BIGINT NOT NULL,
 		kind TEXT NOT NULL,
 		title TEXT NOT NULL,
 		done_date TEXT NOT NULL,
@@ -157,8 +163,10 @@ var postgresFixtureSchema = []string{
 	)`,
 	`CREATE TABLE attachments (
 		id BIGINT PRIMARY KEY,
+		car_id BIGINT NOT NULL,
 		expense_id BIGINT,
-		service_log_id BIGINT
+		service_log_id BIGINT,
+		deleted_at TEXT
 	)`,
 }
 
@@ -174,15 +182,33 @@ var fixtureSeed = []string{
 		(1, 1, 'service', 'Замена масла', '', 12, 10000, '2025-09-01', 10000, '2026-09-01', 20000, 14, 1000, '2025-09-01T09:00:00', '2025-09-01T09:00:00'),
 		(2, 1, 'service', 'Тормозные колодки', '', NULL, NULL, NULL, NULL, '2026-03-15', 15250, 10, 200, '2025-10-01T09:00:00', '2025-10-01T09:00:00'),
 		(3, 1, 'document', 'ОСАГО', '', 12, NULL, NULL, NULL, '2026-03-01', NULL, 14, 0, '2025-03-01T09:00:00', '2025-03-01T09:00:00')`,
-	`INSERT INTO car_issues (id, title, description, severity, status, reported_date, reported_odometer_km, maintenance_item_id, resolved_at, resolved_log_id, created_at, updated_at) VALUES
-		(1, 'Стук в подвеске', 'Спереди справа', 'high', 'open', '2026-03-08', 15000, NULL, NULL, NULL, '2026-03-08T09:00:00', '2026-03-08T09:00:00'),
-		(2, 'Скрип тормозов', 'При торможении', 'low', 'resolved', '2026-01-10', 13000, NULL, '2026-02-01', 1, '2026-01-10T09:00:00', '2026-02-01T09:00:00')`,
-	`INSERT INTO service_logs (id, kind, title, done_date, odometer_km, amount_kopecks, comment, maintenance_item_id, issue_id, expense_id, created_at, updated_at) VALUES
-		(1, 'repair', 'Замена колодок', '2026-02-01', 13200, 650000, 'Передние колодки', NULL, 2, 3, '2026-02-01T09:00:00', '2026-02-01T09:00:00'),
-		(2, 'service', 'Плановое ТО', '2026-03-06', 15000, NULL, 'ТО-2', 1, 1, NULL, '2026-03-06T09:00:00', '2026-03-06T09:00:00')`,
-	`INSERT INTO attachments (id, expense_id, service_log_id) VALUES
-		(1, 2, NULL),
-		(2, NULL, 1)`,
+	`INSERT INTO car_issues (id, car_id, title, description, severity, status, reported_date, reported_odometer_km, maintenance_item_id, resolved_at, resolved_log_id, created_at, updated_at) VALUES
+		(1, 1, 'Стук в подвеске', 'Спереди справа', 'high', 'open', '2026-03-08', 15000, NULL, NULL, NULL, '2026-03-08T09:00:00', '2026-03-08T09:00:00'),
+		(2, 1, 'Скрип тормозов', 'При торможении', 'low', 'resolved', '2026-01-10', 13000, NULL, '2026-02-01', 1, '2026-01-10T09:00:00', '2026-02-01T09:00:00')`,
+	`INSERT INTO service_logs (id, car_id, kind, title, done_date, odometer_km, amount_kopecks, comment, maintenance_item_id, issue_id, expense_id, created_at, updated_at) VALUES
+		(1, 1, 'repair', 'Замена колодок', '2026-02-01', 13200, 650000, 'Передние колодки', NULL, 2, 3, '2026-02-01T09:00:00', '2026-02-01T09:00:00'),
+		(2, 1, 'service', 'Плановое ТО', '2026-03-06', 15000, NULL, 'ТО-2', 1, 1, NULL, '2026-03-06T09:00:00', '2026-03-06T09:00:00')`,
+	`INSERT INTO attachments (id, car_id, expense_id, service_log_id, deleted_at) VALUES
+		(1, 1, 2, NULL, NULL),
+		(2, 1, NULL, 1, NULL),
+		(3, 1, 2, NULL, '2026-03-09T09:00:00')`,
+}
+
+var multiCarSeed = []string{
+	`INSERT INTO cars (id, name, spec, odometer_km, odometer_updated_at) VALUES
+		(2, 'Toyota Camry', '2.5 AT', 5000, '2026-03-21')`,
+	`INSERT INTO expenses (id, car_id, entry_date, category, amount_kopecks, liters_ml, odometer_km, comment, source, created_at, updated_at) VALUES
+		(101, 2, '2026-03-20', 'fuel', 250000, 45000, 5000, 'Car2 fuel entry', 'manual', '2026-03-20T09:00:00', '2026-03-20T09:00:00'),
+		(102, 2, '2026-03-21', 'service', 999900, NULL, 5000, 'Car2 service entry', 'manual', '2026-03-21T09:00:00', '2026-03-21T09:00:00')`,
+	`INSERT INTO maintenance_items (id, car_id, kind, title, notes, interval_months, interval_km, last_done_date, last_done_odometer_km, due_date, due_odometer_km, remind_days_before, remind_km_before, created_at, updated_at) VALUES
+		(101, 2, 'service', 'Car2 filter', '', NULL, NULL, NULL, NULL, '2026-04-01', NULL, 14, 0, '2026-01-01T09:00:00', '2026-01-01T09:00:00')`,
+	`INSERT INTO car_issues (id, car_id, title, description, severity, status, reported_date, reported_odometer_km, maintenance_item_id, resolved_at, resolved_log_id, created_at, updated_at) VALUES
+		(101, 2, 'Car2 brake noise', 'Rear axle', 'medium', 'open', '2026-03-20', 5000, NULL, NULL, NULL, '2026-03-20T09:00:00', '2026-03-20T09:00:00')`,
+	`INSERT INTO service_logs (id, car_id, kind, title, done_date, odometer_km, amount_kopecks, comment, maintenance_item_id, issue_id, expense_id, created_at, updated_at) VALUES
+		(101, 2, 'service', 'Car2 service log', '2026-03-21', 5000, 999900, 'Car2 log comment', NULL, 101, 102, '2026-03-21T09:00:00', '2026-03-21T09:00:00')`,
+	`INSERT INTO attachments (id, car_id, expense_id, service_log_id, deleted_at) VALUES
+		(101, 2, 101, NULL, NULL),
+		(102, 2, NULL, 101, NULL)`,
 }
 
 func execAll(t *testing.T, ctx context.Context, db *sql.DB, statements []string) {
@@ -194,7 +220,7 @@ func execAll(t *testing.T, ctx context.Context, db *sql.DB, statements []string)
 	}
 }
 
-func openSQLiteFixture(t *testing.T) *Store {
+func createSQLiteFixture(t *testing.T, seeds ...[]string) string {
 	t.Helper()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "checkin.sqlite")
@@ -203,66 +229,122 @@ func openSQLiteFixture(t *testing.T) *Store {
 		t.Fatalf("open sqlite fixture: %v", err)
 	}
 	execAll(t, ctx, db, sqliteFixtureSchema)
-	execAll(t, ctx, db, fixtureSeed)
+	for _, seed := range seeds {
+		execAll(t, ctx, db, seed)
+	}
 	if err := db.Close(); err != nil {
 		t.Fatalf("close sqlite fixture writer: %v", err)
 	}
-	store, err := OpenReadOnly(ctx, path)
+	return path
+}
+
+func openSQLiteFixture(t *testing.T) *Store {
+	t.Helper()
+	return openSQLiteFixtureForCar(t, 1)
+}
+
+func openSQLiteFixtureForCar(t *testing.T, carID int64, extraSeeds ...[]string) *Store {
+	t.Helper()
+	ctx := context.Background()
+	seeds := append([][]string{fixtureSeed}, extraSeeds...)
+	path := createSQLiteFixture(t, seeds...)
+	store, err := OpenReadOnlyForCar(ctx, path, carID)
 	if err != nil {
-		t.Fatalf("OpenReadOnly: %v", err)
+		t.Fatalf("OpenReadOnlyForCar(%d): %v", carID, err)
 	}
 	t.Cleanup(func() { _ = store.DB.Close() })
 	return store
 }
 
-func openPostgresFixture(t *testing.T, baseDSN string) *Store {
+func pgFixtureSchema(t *testing.T, baseDSN string, setup func(ctx context.Context, dsn string)) (string, func()) {
 	t.Helper()
 	ctx := context.Background()
 	admin, err := sql.Open("pgx", baseDSN)
 	if err != nil {
 		t.Fatalf("open postgres admin: %v", err)
 	}
-	t.Cleanup(func() { _ = admin.Close() })
 	if err := admin.PingContext(ctx); err != nil {
+		admin.Close()
 		t.Fatalf("ping postgres: %v", err)
 	}
-
 	schema := fmt.Sprintf("checkin_mcp_test_%d_%d", os.Getpid(), time.Now().UnixNano())
 	if _, err := admin.ExecContext(ctx, `CREATE SCHEMA "`+schema+`"`); err != nil {
+		admin.Close()
 		t.Fatalf("create schema: %v", err)
 	}
-	t.Cleanup(func() {
+	cleanup := func() {
 		dropCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if _, err := admin.ExecContext(dropCtx, `DROP SCHEMA "`+schema+`" CASCADE`); err != nil {
 			t.Logf("drop schema %s: %v", schema, err)
 		}
-	})
-
+		_ = admin.Close()
+	}
+	t.Cleanup(cleanup)
 	setupDSN, err := appendPostgresOption(baseDSN, "search_path="+schema)
 	if err != nil {
+		cleanup()
 		t.Fatalf("build setup dsn: %v", err)
 	}
+	setup(ctx, setupDSN)
+	return schema, cleanup
+}
+
+func seedPostgresFixture(t *testing.T, setupDSN string, seeds ...[]string) {
+	t.Helper()
+	ctx := context.Background()
 	setup, err := sql.Open("pgx", setupDSN)
 	if err != nil {
 		t.Fatalf("open postgres setup: %v", err)
 	}
 	execAll(t, ctx, setup, postgresFixtureSchema)
-	execAll(t, ctx, setup, fixtureSeed)
+	for _, seed := range seeds {
+		execAll(t, ctx, setup, seed)
+	}
 	if err := setup.Close(); err != nil {
 		t.Fatalf("close postgres setup: %v", err)
 	}
+}
 
+func openPostgresFixture(t *testing.T, baseDSN string) *Store {
+	t.Helper()
+	return openPostgresFixtureForCar(t, baseDSN, 1)
+}
+
+func openPostgresFixtureForCar(t *testing.T, baseDSN string, carID int64, extraSeeds ...[]string) *Store {
+	t.Helper()
+	ctx := context.Background()
+	seeds := append([][]string{fixtureSeed}, extraSeeds...)
+	schema, _ := pgFixtureSchema(t, baseDSN, func(ctx context.Context, dsn string) {
+		seedPostgresFixture(t, dsn, seeds...)
+	})
 	storeDSN, err := appendPostgresOption(baseDSN, "search_path="+schema)
 	if err != nil {
 		t.Fatalf("build store dsn: %v", err)
 	}
-	store, err := OpenReadOnlyPostgres(ctx, storeDSN)
+	store, err := OpenReadOnlyPostgresForCar(ctx, storeDSN, carID)
 	if err != nil {
-		t.Fatalf("OpenReadOnlyPostgres: %v", err)
+		t.Fatalf("OpenReadOnlyPostgresForCar(%d): %v", carID, err)
 	}
 	t.Cleanup(func() { _ = store.DB.Close() })
 	return store
+}
+
+func openPostgresFixtureForRejectedCar(t *testing.T, baseDSN string, schema string) error {
+	t.Helper()
+	storeDSN, err := appendPostgresOption(baseDSN, "search_path="+schema)
+	if err != nil {
+		t.Fatalf("build store dsn: %v", err)
+	}
+	store, err := OpenReadOnlyPostgresForCar(context.Background(), storeDSN, 99)
+	if store != nil {
+		_ = store.DB.Close()
+		t.Fatal("OpenReadOnlyPostgresForCar accepted nonexistent car 99")
+	}
+	if err == nil {
+		t.Fatal("OpenReadOnlyPostgresForCar returned no error for nonexistent car 99")
+	}
+	return err
 }
 
 func TestStoreReadQueries(t *testing.T) {
@@ -590,4 +672,192 @@ func appendPostgresOption(dsn, option string) (string, error) {
 	}
 	u.RawQuery = strings.ReplaceAll(q.Encode(), "+", "%20")
 	return u.String(), nil
+}
+
+func TestStoreMultiCarIsolation(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) {
+		path := createSQLiteFixture(t, fixtureSeed, multiCarSeed)
+		verifyCarIsolation(t, func(carID int64) *Store {
+			s, err := OpenReadOnlyForCar(context.Background(), path, carID)
+			if err != nil {
+				t.Fatalf("OpenReadOnlyForCar(%d): %v", carID, err)
+			}
+			t.Cleanup(func() { _ = s.DB.Close() })
+			return s
+		})
+	})
+	t.Run("postgres", func(t *testing.T) {
+		dsn := os.Getenv("CHECKIN_TEST_POSTGRES_URL")
+		if dsn == "" {
+			t.Skip("CHECKIN_TEST_POSTGRES_URL not set")
+		}
+		verifyCarIsolation(t, func(carID int64) *Store {
+			return openPostgresFixtureForCar(t, dsn, carID, multiCarSeed)
+		})
+	})
+}
+
+func verifyCarIsolation(t *testing.T, open func(carID int64) *Store) {
+	t.Helper()
+	ctx := context.Background()
+
+	car1 := open(1)
+	car, err := car1.Car(ctx)
+	if err != nil {
+		t.Fatalf("car1 Car: %v", err)
+	}
+	if car.Name != "Lada Vesta" || car.OdometerKm != 15200 {
+		t.Fatalf("car1 Car leaked car2 data: %+v", car)
+	}
+	if car.FuelStats.AvgLitersPer100Km == nil || *car.FuelStats.AvgLitersPer100Km != 7.5 {
+		t.Fatalf("car1 fuel consumption leaked car2 data: %v", car.FuelStats.AvgLitersPer100Km)
+	}
+	if car.FuelStats.LastPricePerLiterKopecks == nil || car.FuelStats.LastPricePerLiterKopecks.Int64() != 13000 {
+		t.Fatalf("car1 fuel price leaked car2 data: %v", car.FuelStats.LastPricePerLiterKopecks)
+	}
+
+	summary, err := car1.Summary(ctx, "2026-03")
+	if err != nil {
+		t.Fatalf("car1 Summary: %v", err)
+	}
+	if summary.TotalKopecks.Cmp(big.NewInt(1210000)) != 0 || summary.EntryCount != 3 || summary.FuelCount != 2 {
+		t.Fatalf("car1 March summary leaked car2 data: %+v", summary)
+	}
+	if !reflect.DeepEqual(summary.AvailableMonths, []string{"2026-03", "2026-02"}) {
+		t.Fatalf("car1 available months leaked car2 data: %v", summary.AvailableMonths)
+	}
+
+	_, items, err := car1.Maintenance(ctx, "2026-03-10")
+	if err != nil {
+		t.Fatalf("car1 Maintenance: %v", err)
+	}
+	if len(items) != 3 {
+		t.Fatalf("car1 maintenance items len = %d, want 3", len(items))
+	}
+	for _, item := range items {
+		if item.ID >= 100 {
+			t.Fatalf("car1 maintenance leaked car2 item: %+v", item)
+		}
+	}
+
+	issues, err := car1.Issues(ctx, "all")
+	if err != nil {
+		t.Fatalf("car1 Issues: %v", err)
+	}
+	if len(issues) != 2 || issues[0].ID != 1 || issues[1].ID != 2 {
+		t.Fatalf("car1 issues leaked car2 data: %+v", issues)
+	}
+
+	allExpenses, err := car1.Search(ctx, domain.SearchFilter{})
+	if err != nil {
+		t.Fatalf("car1 Search: %v", err)
+	}
+	if len(allExpenses.Expenses) != 4 || len(allExpenses.ServiceLogs) != 2 {
+		t.Fatalf("car1 search counts = %d expenses, %d logs; want 4, 2", len(allExpenses.Expenses), len(allExpenses.ServiceLogs))
+	}
+	if allExpenses.TotalExpenseKopecks.Cmp(big.NewInt(2410000)) != 0 {
+		t.Fatalf("car1 search total = %s, want 2410000", allExpenses.TotalExpenseKopecks)
+	}
+	car2Hits, err := car1.Search(ctx, domain.SearchFilter{Query: "Car2"})
+	if err != nil {
+		t.Fatalf("car1 Search Car2: %v", err)
+	}
+	if len(car2Hits.Expenses) != 0 || len(car2Hits.ServiceLogs) != 0 {
+		t.Fatalf("car1 search leaked car2 records: %+v", car2Hits)
+	}
+
+	car2 := open(2)
+	car, err = car2.Car(ctx)
+	if err != nil {
+		t.Fatalf("car2 Car: %v", err)
+	}
+	if car.Name != "Toyota Camry" || car.OdometerKm != 5000 {
+		t.Fatalf("unexpected car2: %+v", car)
+	}
+
+	summary, err = car2.Summary(ctx, "2026-03")
+	if err != nil {
+		t.Fatalf("car2 Summary: %v", err)
+	}
+	if summary.TotalKopecks.Cmp(big.NewInt(1249900)) != 0 || summary.EntryCount != 2 || summary.FuelCount != 1 || summary.TotalLiters != 45 {
+		t.Fatalf("unexpected car2 summary: %+v", summary)
+	}
+	if !reflect.DeepEqual(summary.AvailableMonths, []string{"2026-03"}) {
+		t.Fatalf("car2 available months = %v, want [2026-03]", summary.AvailableMonths)
+	}
+
+	_, items, err = car2.Maintenance(ctx, "2026-03-10")
+	if err != nil {
+		t.Fatalf("car2 Maintenance: %v", err)
+	}
+	if len(items) != 1 || items[0].ID != 101 || items[0].Title != "Car2 filter" {
+		t.Fatalf("unexpected car2 maintenance: %+v", items)
+	}
+
+	issues, err = car2.Issues(ctx, "all")
+	if err != nil {
+		t.Fatalf("car2 Issues: %v", err)
+	}
+	if len(issues) != 1 || issues[0].ID != 101 || issues[0].Title != "Car2 brake noise" {
+		t.Fatalf("unexpected car2 issues: %+v", issues)
+	}
+
+	car2Results, err := car2.Search(ctx, domain.SearchFilter{})
+	if err != nil {
+		t.Fatalf("car2 Search: %v", err)
+	}
+	if len(car2Results.Expenses) != 2 || len(car2Results.ServiceLogs) != 1 {
+		t.Fatalf("car2 search counts = %d expenses, %d logs; want 2, 1", len(car2Results.Expenses), len(car2Results.ServiceLogs))
+	}
+	for _, e := range car2Results.Expenses {
+		if e.ID < 100 {
+			t.Fatalf("car2 search leaked car1 expense: %+v", e)
+		}
+	}
+	for _, l := range car2Results.ServiceLogs {
+		if l.ID < 100 {
+			t.Fatalf("car2 search leaked car1 service log: %+v", l)
+		}
+	}
+	car1Hits, err := car2.Search(ctx, domain.SearchFilter{Query: "АЗС"})
+	if err != nil {
+		t.Fatalf("car2 Search АЗС: %v", err)
+	}
+	if len(car1Hits.Expenses) != 0 || len(car1Hits.ServiceLogs) != 0 {
+		t.Fatalf("car2 search leaked car1 records: %+v", car1Hits)
+	}
+}
+
+func TestStoreRejectsInvalidCarID(t *testing.T) {
+	ctx := context.Background()
+	path := createSQLiteFixture(t, fixtureSeed)
+
+	for _, carID := range []int64{0, -1} {
+		if s, err := OpenReadOnlyForCar(ctx, path, carID); err == nil {
+			_ = s.DB.Close()
+			t.Fatalf("OpenReadOnlyForCar accepted car id %d", carID)
+		}
+		if s, err := OpenReadOnlyPostgresForCar(ctx, "postgres://user:pass@127.0.0.1:1/db", carID); err == nil {
+			_ = s.DB.Close()
+			t.Fatalf("OpenReadOnlyPostgresForCar accepted car id %d", carID)
+		}
+	}
+
+	if s, err := OpenReadOnlyForCar(ctx, path, 99); err == nil {
+		_ = s.DB.Close()
+		t.Fatal("OpenReadOnlyForCar accepted nonexistent car 99")
+	} else if !strings.Contains(err.Error(), "car 99") {
+		t.Fatalf("unexpected error for nonexistent car: %v", err)
+	}
+
+	dsn := os.Getenv("CHECKIN_TEST_POSTGRES_URL")
+	if dsn == "" {
+		return
+	}
+	schema, _ := pgFixtureSchema(t, dsn, func(ctx context.Context, setupDSN string) {
+		seedPostgresFixture(t, setupDSN, fixtureSeed)
+	})
+	if err := openPostgresFixtureForRejectedCar(t, dsn, schema); !strings.Contains(err.Error(), "car 99") {
+		t.Fatalf("unexpected error for nonexistent postgres car: %v", err)
+	}
 }
