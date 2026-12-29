@@ -17,12 +17,13 @@ func (s *Store) Summary(ctx context.Context, month string) (domain.Summary, erro
 		AvailableMonths: make([]string, 0),
 	}
 	// Read the selected month's entries and available months from one database snapshot.
+	carID := s.carID()
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT '', category, amount_kopecks, liters_ml
-		FROM expenses WHERE entry_date BETWEEN ? AND ?
+		FROM expenses WHERE car_id = ? AND entry_date BETWEEN ? AND ?
 		UNION ALL
-		SELECT DISTINCT substr(entry_date, 1, 7), '', CAST(0 AS BIGINT), CAST(NULL AS BIGINT) FROM expenses
-		ORDER BY 1 DESC`, month+"-01", month+"-31")
+		SELECT DISTINCT substr(entry_date, 1, 7), '', CAST(0 AS BIGINT), CAST(NULL AS BIGINT) FROM expenses WHERE car_id = ?
+		ORDER BY 1 DESC`, carID, month+"-01", month+"-31", carID)
 	if err != nil {
 		return domain.Summary{}, err
 	}

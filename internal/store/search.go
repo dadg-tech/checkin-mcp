@@ -50,8 +50,8 @@ func (s *Store) Search(ctx context.Context, filter domain.SearchFilter) (domain.
 }
 
 func (s *Store) searchExpenses(ctx context.Context, needle string, category *domain.Category, from, to string, limit int) ([]domain.Expense, error) {
-	var where []string
-	var args []any
+	where := []string{"e.car_id = ?"}
+	args := []any{s.carID()}
 	if category != nil {
 		where = append(where, "e.category = ?")
 		args = append(args, *category)
@@ -65,10 +65,7 @@ func (s *Store) searchExpenses(ctx context.Context, needle string, category *dom
 		args = append(args, to)
 	}
 
-	query := "SELECT " + expenseSelectColumns + " FROM expenses e"
-	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
-	}
+	query := "SELECT " + expenseSelectColumns + " FROM expenses e WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 
 	rows, err := s.DB.QueryContext(ctx, query, args...)
@@ -117,8 +114,8 @@ func expenseMatchesQuery(e domain.Expense, needle string) bool {
 }
 
 func (s *Store) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
-	var where []string
-	var args []any
+	where := []string{"sl.car_id = ?"}
+	args := []any{s.carID()}
 	if from != "" {
 		where = append(where, "sl.done_date >= ?")
 		args = append(args, from)
@@ -128,10 +125,7 @@ func (s *Store) searchServiceLogs(ctx context.Context, needle, from, to string, 
 		args = append(args, to)
 	}
 
-	query := "SELECT " + logSelectColumns + " FROM service_logs sl"
-	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
-	}
+	query := "SELECT " + logSelectColumns + " FROM service_logs sl WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY sl.done_date DESC, sl.id DESC"
 
 	rows, err := s.DB.QueryContext(ctx, query, args...)

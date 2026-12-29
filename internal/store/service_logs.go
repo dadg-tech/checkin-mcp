@@ -6,7 +6,7 @@ import (
 
 const logSelectColumns = `sl.id, sl.kind, sl.title, sl.done_date, sl.odometer_km, sl.amount_kopecks, sl.comment,
 	sl.maintenance_item_id, sl.issue_id, sl.expense_id,
-	(SELECT COUNT(*) FROM attachments a WHERE a.service_log_id = sl.id), sl.created_at, sl.updated_at`
+	(SELECT COUNT(*) FROM attachments a WHERE a.service_log_id = sl.id AND a.car_id = sl.car_id AND a.deleted_at IS NULL), sl.created_at, sl.updated_at`
 
 func scanServiceLogWithCount(row scanner) (domain.ServiceLog, error) {
 	var log domain.ServiceLog
