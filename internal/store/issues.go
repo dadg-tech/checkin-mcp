@@ -26,10 +26,10 @@ func (s *Store) Issues(ctx context.Context, status string) ([]domain.CarIssue, e
 	if err := domain.ValidateIssueFilter(status); err != nil {
 		return nil, err
 	}
-	query := "SELECT " + issueColumns + " FROM car_issues"
-	var args []any
+	query := "SELECT " + issueColumns + " FROM car_issues WHERE car_id = ?"
+	args := []any{s.carID()}
 	if status != "" && status != "all" {
-		query += " WHERE status = ?"
+		query += " AND status = ?"
 		args = append(args, status)
 	}
 	query += " ORDER BY status ASC, reported_date DESC, id DESC"

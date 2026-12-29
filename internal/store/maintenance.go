@@ -29,11 +29,12 @@ func (s *Store) Maintenance(ctx context.Context, today string) (domain.Car, []do
 		return domain.Car{}, nil, err
 	}
 	defer tx.Rollback()
-	car, err := queryCar(ctx, tx)
+	carID := s.carID()
+	car, err := queryCar(ctx, tx, carID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT "+maintenanceColumns+" FROM maintenance_items")
+	rows, err := tx.QueryContext(ctx, "SELECT "+maintenanceColumns+" FROM maintenance_items WHERE car_id = ?", carID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}

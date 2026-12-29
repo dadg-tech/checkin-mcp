@@ -4,7 +4,9 @@
 
 > **Free, read-only & open-source — connect your garage in a minute and use it!** Questions or tool ideas? Open a thread in [Discussions](https://github.com/dadg-tech/checkin-mcp/discussions).
 
-Check-in MCP gives a Model Context Protocol client read-only access to an existing Check-in garage database over stdio. The database must already exist and contain an initialized garage.
+> **Already running Check-in?** [Check-in](https://github.com/dadg-tech/checkin) ships a full built-in MCP server at `/api/v1/mcp` (Streamable HTTP, multi-car, OAuth/Bearer auth, read/write/manage/passport tools). Prefer it for normal use. `checkin-mcp` is a minimal standalone **read-only stdio** connector for direct local SQLite or PostgreSQL 17 database access scoped to a single car.
+
+Check-in MCP gives a Model Context Protocol client read-only access to an existing Check-in garage database over stdio. The database must already exist and contain an initialized garage, and all queries are scoped to one car selected by `CHECKIN_CAR_ID` (defaults to `1`).
 
 ## Build
 
@@ -23,6 +25,8 @@ Choose one backend:
 
 When `DATABASE_URL` is set it takes precedence; otherwise `DATA_DIR` selects SQLite mode.
 
+**Car scope:** set `CHECKIN_CAR_ID` to a positive integer to select which car's data is exposed. When empty or unset it defaults to `1`. The process fails to start if the value is not a positive integer or if that car does not exist in the database.
+
 For clients that accept an `mcpServers` configuration, use absolute paths:
 
 ```json
@@ -31,7 +35,8 @@ For clients that accept an `mcpServers` configuration, use absolute paths:
     "checkin": {
       "command": "/absolute/path/to/checkin-mcp",
       "env": {
-        "DATA_DIR": "/absolute/path/to/garage-data"
+        "DATA_DIR": "/absolute/path/to/garage-data",
+        "CHECKIN_CAR_ID": "1"
       }
     }
   }
@@ -46,7 +51,8 @@ PostgreSQL example:
     "checkin": {
       "command": "/absolute/path/to/checkin-mcp",
       "env": {
-        "DATABASE_URL": "postgres://checkin_ro:password@db.example.com:5432/checkin?sslmode=require"
+        "DATABASE_URL": "postgres://checkin_ro:password@db.example.com:5432/checkin?sslmode=require",
+        "CHECKIN_CAR_ID": "1"
       }
     }
   }
@@ -63,12 +69,14 @@ PostgreSQL example:
 | `get_expense_summary` | Expenses grouped by category for a month |
 | `search_journal` | Expenses and service logs filtered by text, dates, scope or category |
 
-Monetary fields ending in `Kopecks` are integers. The monthly summary accepts `YYYY-MM` and defaults to the current month on the server. Journal totals cover the returned expenses.
+Monetary fields ending in `Kopecks` are integers in minor units (100 minor units = 1 major unit) of the selected car's ledger currency (RUB by default; other currencies such as USD or EUR for non-RUB cars). The monthly summary accepts `YYYY-MM` and defaults to the current month on the server. Journal totals cover the returned expenses.
 
 ---
 
 ## More from DADG Labs
 
+- [Check-in](https://github.com/dadg-tech/checkin) — Self-hosted car expense, maintenance, and issue tracker with a built-in MCP server
+- [Check-in Apple](https://github.com/dadg-tech/checkin-apple) — Native Apple client for Check-in
 - [LocalLLMBar](https://github.com/dadg-tech/LocalLLMBar) — Monitor and unload local LLMs on Apple Silicon
 - [MicPin (SteadyMic)](https://github.com/TaWerKa111/MicPin) — Keep your preferred mic selected when AirPods connect
 - [handy-ru-mlx](https://github.com/dadg-tech/handy-ru-mlx) — Local Russian dictation on Apple Silicon

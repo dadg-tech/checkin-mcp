@@ -9,7 +9,7 @@ import (
 )
 
 const expenseSelectColumns = `e.id, e.entry_date, e.category, e.amount_kopecks, e.liters_ml, e.odometer_km, e.comment, e.source,
-	(SELECT COUNT(*) FROM attachments a WHERE a.expense_id = e.id), e.created_at, e.updated_at`
+	(SELECT COUNT(*) FROM attachments a WHERE a.expense_id = e.id AND a.car_id = e.car_id AND a.deleted_at IS NULL), e.created_at, e.updated_at`
 
 type scanner interface {
 	Scan(dest ...any) error

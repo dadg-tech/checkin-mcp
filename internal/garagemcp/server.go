@@ -18,7 +18,7 @@ func RunStdio(ctx context.Context, db *store.Store) error {
 		Title:   "Check-in Garage",
 		Version: "0.1.0",
 	}, &mcp.ServerOptions{
-		Instructions: "Read-only access to a single-car garage. Monetary fields ending in Kopecks are integers in Russian kopecks (100 kopecks = 1 RUB).",
+		Instructions: "Read-only access to a single-car garage. Monetary fields ending in Kopecks are integers in minor units (100 minor units = 1 major unit) of the selected car's ledger currency (RUB by default; other currencies such as USD or EUR for non-RUB cars).",
 	})
 	(&adapter{store: db}).registerTools(server)
 	err := server.Run(ctx, &mcp.StdioTransport{})
